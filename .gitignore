@@ -1,0 +1,18 @@
+# Composer
+/vendor/
+
+# Local configuration (created in a later step; may contain the database password)
+/config/config.php
+.env
+
+# Runtime logs
+/storage/logs/*
+!/storage/logs/.gitkeep
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.log

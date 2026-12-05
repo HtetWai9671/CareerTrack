@@ -1,0 +1,10 @@
+# Send requests for missing files and directories to the front controller.
+# The web server document root must be this public/ directory.
+# The PHP built-in server ignores this file; Apache uses it when mod_rewrite is on.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L]
+</IfModule>
