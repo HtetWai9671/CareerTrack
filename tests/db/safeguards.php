@@ -82,11 +82,10 @@ try {
 assert_true($missingThrown, 'missing_config_path_throws');
 
 Database::useConfigPath(null);
-if ($previousRunDbTests === false || $previousRunDbTests === '') {
-    putenv('RUN_DB_TESTS');
-} else {
-    putenv('RUN_DB_TESTS=' . $previousRunDbTests);
-}
+
+// Refuse probe must run without RUN_DB_TESTS even if the parent suite was
+// started with RUN_DB_TESTS=1 (exec inherits the parent environment).
+putenv('RUN_DB_TESTS');
 
 // Without RUN_DB_TESTS, require_db_test_config must refuse (subprocess).
 $php = PHP_BINARY;
@@ -97,6 +96,13 @@ $cmd = escapeshellarg($php) . ' ' . escapeshellarg($probe);
 exec($cmd . ' 2>&1', $out, $code);
 assert_true($code === 2, 'require_db_test_config_refuses_without_env');
 assert_true(!in_array('REACHED', $out, true), 'require_db_test_config_does_not_continue');
+
+// Restore parent env so project_test_config_allowlisted can run when requested.
+if ($previousRunDbTests === false || $previousRunDbTests === '') {
+    putenv('RUN_DB_TESTS');
+} else {
+    putenv('RUN_DB_TESTS=' . $previousRunDbTests);
+}
 
 if (getenv('RUN_DB_TESTS') === '1') {
     echo "===== RUN_DB_TESTS allowlist path =====\n";
