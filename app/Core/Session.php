@@ -33,7 +33,7 @@ final class Session
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',
-            'secure' => self::isHttps(),
+            'secure' => self::secureCookieEnabled(),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
@@ -135,14 +135,12 @@ final class Session
         }
     }
 
-    private static function isHttps(): bool
+    /**
+     * Whether the session cookie should use the Secure attribute.
+     * Shared HTTPS detection (direct TLS or trusted overwritten X-Forwarded-Proto).
+     */
+    public static function secureCookieEnabled(): bool
     {
-        $https = $_SERVER['HTTPS'] ?? '';
-
-        if (is_string($https) && $https !== '' && strtolower($https) !== 'off') {
-            return true;
-        }
-
-        return (string) ($_SERVER['SERVER_PORT'] ?? '') === '443';
+        return TrustedProxy::isHttps();
     }
 }

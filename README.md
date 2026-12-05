@@ -189,4 +189,4 @@ Every feature that reads or writes user data checks that the row belongs to the 
 14. API security audit — completed
 15. API security hardening — completed
 16. Tests and polish — completed
-17. Production readiness — docs 17.1–17.5 and Steps 17.6–17.7 completed (app config, error handling/logging, security headers); trusted-proxy HTTPS detection deferred to 17.8
+17. Production readiness — docs 17.1–17.5 and Steps 17.6–17.8 completed (app config, error handling/logging, security headers, trusted-proxy HTTPS/client-IP detection)

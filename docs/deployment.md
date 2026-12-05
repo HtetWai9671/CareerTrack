@@ -173,9 +173,19 @@ server {
     location = /index.php {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        # Preferred: tell PHP the connection is HTTPS (Secure cookies + HSTS).
         fastcgi_param HTTPS on;
         fastcgi_param HTTP_AUTHORIZATION $http_authorization;
+        # Overwrite (do not append) forwarded proto with the real scheme.
+        # CareerTrack honors X-Forwarded-* only when REMOTE_ADDR is listed in
+        # app.trusted_proxies AND the value is a single sanitized token/IP.
+        # On typical Nginx→FPM, REMOTE_ADDR is already the client — leave
+        # trusted_proxies empty unless PHP’s peer is a separate reverse proxy.
         fastcgi_param HTTP_X_FORWARDED_PROTO $scheme;
+        # If you terminate TLS on a proxy that is PHP’s peer, also overwrite:
+        #   fastcgi_param HTTP_X_FORWARDED_FOR $remote_addr;
+        # and set config.php trusted_proxies to that peer’s exact IP(s).
+        # Never pass through a client-supplied X-Forwarded-For chain.
         fastcgi_pass unix:/run/php/php8.5-fpm.sock;
     }
 

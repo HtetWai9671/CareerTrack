@@ -18,6 +18,7 @@ return [
         'env' => 'testing',
         'display_errors' => null,
         'log_path' => null,
+        'trusted_proxies' => [],
     ],
     'database' => [
         'host' => '127.0.0.1',

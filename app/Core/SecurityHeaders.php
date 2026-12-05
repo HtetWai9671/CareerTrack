@@ -10,8 +10,8 @@ use RuntimeException;
  * HTTP security response headers for CareerTrack.
  *
  * Baseline headers apply to every application response. CSP is added for HTML
- * only (not JSON APIs). HSTS is added only in production with direct HTTPS
- * detection — X-Forwarded-Proto is intentionally ignored until Step 17.8.
+ * only (not JSON APIs). HSTS is added only in production when HTTPS is detected
+ * (direct TLS or trusted-proxy overwritten X-Forwarded-Proto).
  */
 final class SecurityHeaders
 {
@@ -40,7 +40,7 @@ final class SecurityHeaders
     }
 
     /**
-     * Force direct-HTTPS detection for CLI tests. Pass null to clear.
+     * Force HTTPS detection for CLI tests. Pass null to clear.
      */
     public static function forceHttpsForTests(?bool $https): void
     {
@@ -77,7 +77,7 @@ final class SecurityHeaders
             $managed['Content-Security-Policy'] = self::CSP;
         }
 
-        if (AppConfig::isProduction() && self::isDirectHttps()) {
+        if (AppConfig::isProduction() && self::isHttps()) {
             $managed['Strict-Transport-Security'] = self::HSTS;
         }
 
@@ -110,21 +110,15 @@ final class SecurityHeaders
     }
 
     /**
-     * Direct TLS only (HTTPS / port 443). Does not trust X-Forwarded-Proto.
+     * Shared HTTPS decision (direct TLS or trusted forwarded proto).
      */
-    public static function isDirectHttps(): bool
+    public static function isHttps(): bool
     {
         if (self::$forcedHttps !== null) {
             return self::$forcedHttps;
         }
 
-        $https = $_SERVER['HTTPS'] ?? '';
-
-        if (is_string($https) && $https !== '' && strtolower($https) !== 'off') {
-            return true;
-        }
-
-        return (string) ($_SERVER['SERVER_PORT'] ?? '') === '443';
+        return TrustedProxy::isHttps();
     }
 
     /**

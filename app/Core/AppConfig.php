@@ -28,6 +28,9 @@ final class AppConfig
 
     private static ?string $forcedConfigPath = null;
 
+    /** @var list<string>|null */
+    private static ?array $forcedTrustedProxies = null;
+
     private static ?array $cachedApp = null;
 
     /**
@@ -108,11 +111,30 @@ final class AppConfig
         self::$cachedApp = null;
     }
 
+    /**
+     * Force trusted proxy IP list for tests. Pass null to clear.
+     * Invalid entries are dropped (never broaden trust).
+     *
+     * @param list<string>|null $proxies
+     */
+    public static function forceTrustedProxies(?array $proxies): void
+    {
+        if ($proxies === null) {
+            self::$forcedTrustedProxies = null;
+
+            return;
+        }
+
+        self::assertTestOverrideAllowed();
+        self::$forcedTrustedProxies = self::normalizeTrustedProxies($proxies);
+    }
+
     public static function resetTestOverrides(): void
     {
         self::$forcedEnv = null;
         self::$forcedLogDirectory = null;
         self::$forcedConfigPath = null;
+        self::$forcedTrustedProxies = null;
         self::$cachedApp = null;
         self::$simulateNonCli = false;
     }
@@ -158,7 +180,26 @@ final class AppConfig
     }
 
     /**
-     * @return array{env: string, display_errors: ?bool, log_path: ?string}
+     * Exact peer IPs allowed to supply X-Forwarded-* headers (empty = never trust).
+     *
+     * @return list<string>
+     */
+    public static function trustedProxies(): array
+    {
+        if (self::$forcedTrustedProxies !== null) {
+            return self::$forcedTrustedProxies;
+        }
+
+        return self::appSection()['trusted_proxies'];
+    }
+
+    /**
+     * @return array{
+     *   env: string,
+     *   display_errors: ?bool,
+     *   log_path: ?string,
+     *   trusted_proxies: list<string>
+     * }
      */
     private static function appSection(): array
     {
@@ -172,6 +213,7 @@ final class AppConfig
             'env' => self::ENV_LOCAL,
             'display_errors' => null,
             'log_path' => null,
+            'trusted_proxies' => [],
         ];
 
         if (!is_file($path)) {
@@ -207,13 +249,41 @@ final class AppConfig
             $logPath = self::assertSafeLogDirectory($logPath);
         }
 
+        $trustedRaw = $app['trusted_proxies'] ?? [];
+        $trusted = is_array($trustedRaw) ? self::normalizeTrustedProxies($trustedRaw) : [];
+
         self::$cachedApp = [
             'env' => $env,
             'display_errors' => $display,
             'log_path' => $logPath,
+            'trusted_proxies' => $trusted,
         ];
 
         return self::$cachedApp;
+    }
+
+    /**
+     * @param array<mixed> $proxies
+     * @return list<string>
+     */
+    private static function normalizeTrustedProxies(array $proxies): array
+    {
+        $normalized = [];
+
+        foreach ($proxies as $entry) {
+            if (!is_string($entry)) {
+                continue;
+            }
+
+            $ip = TrustedProxy::normalizeConfiguredIp($entry);
+            if ($ip === null) {
+                continue;
+            }
+
+            $normalized[$ip] = $ip;
+        }
+
+        return array_values($normalized);
     }
 
     private static function normalizeEnv(string $env): string

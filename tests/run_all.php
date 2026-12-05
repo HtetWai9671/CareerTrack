@@ -47,6 +47,7 @@ $failed += run_scripts($php, [
     $root . '/tests/unit/app_config.php',
     $root . '/tests/unit/error_handler.php',
     $root . '/tests/unit/security_headers.php',
+    $root . '/tests/unit/trusted_proxy.php',
 ]);
 
 $baseUrl = getenv('BASE_URL');

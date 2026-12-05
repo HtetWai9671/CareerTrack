@@ -121,16 +121,23 @@ try {
     );
     assert_true(!isset($prodJsonHttps['Content-Security-Policy']), 'production_json_still_no_csp');
 
-    // X-Forwarded-Proto must not enable HSTS by itself.
+    // X-Forwarded-Proto from an untrusted peer must not enable HSTS.
     SecurityHeaders::forceHttpsForTests(null);
+    AppConfig::forceTrustedProxies([]);
+    $_SERVER['REMOTE_ADDR'] = '203.0.113.10';
     $_SERVER['HTTPS'] = 'off';
     $_SERVER['SERVER_PORT'] = '80';
     $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
     AppConfig::forceEnv(AppConfig::ENV_PRODUCTION);
-    assert_true(!SecurityHeaders::isDirectHttps(), 'forwarded_proto_not_trusted');
+    assert_true(!SecurityHeaders::isHttps(), 'forwarded_proto_untrusted_peer');
     $fwd = Response::html('x')->headers();
     assert_true(!isset($fwd['Strict-Transport-Security']), 'forwarded_proto_no_hsts');
-    unset($_SERVER['HTTPS'], $_SERVER['SERVER_PORT'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
+    unset(
+        $_SERVER['HTTPS'],
+        $_SERVER['SERVER_PORT'],
+        $_SERVER['HTTP_X_FORWARDED_PROTO'],
+        $_SERVER['REMOTE_ADDR']
+    );
 
     AppConfig::forceEnv(AppConfig::ENV_LOCAL);
     SecurityHeaders::forceHttpsForTests(false);
@@ -168,7 +175,12 @@ try {
     SecurityHeaders::resetTestOverrides();
     AppConfig::resetTestOverrides();
     ErrorHandler::unregister();
-    unset($_SERVER['HTTPS'], $_SERVER['SERVER_PORT'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
+    unset(
+        $_SERVER['HTTPS'],
+        $_SERVER['SERVER_PORT'],
+        $_SERVER['HTTP_X_FORWARDED_PROTO'],
+        $_SERVER['REMOTE_ADDR']
+    );
 }
 
 $failed = test_failures();

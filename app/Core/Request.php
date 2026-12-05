@@ -189,13 +189,12 @@ final class Request
     }
 
     /**
-     * Direct peer address only. Do not trust X-Forwarded-For without a proxy config.
+     * Client IP. Uses X-Forwarded-For only when REMOTE_ADDR is a configured
+     * trusted proxy that overwrites the header with a single client IP.
      */
     public function clientIp(): string
     {
-        $ip = $this->server('REMOTE_ADDR', '0.0.0.0');
-
-        return is_string($ip) && $ip !== '' ? $ip : '0.0.0.0';
+        return TrustedProxy::clientIp($this->server);
     }
 
     public function bearerToken(): ?string
