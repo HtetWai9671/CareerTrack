@@ -53,7 +53,7 @@ Do not commit `vendor/`; it is gitignored and created on the server.
 7. **Permissions** — follow [permissions.md](permissions.md).
 8. **Nginx (HTTP first)** — enable an **HTTP-only** site that can serve the app and Let’s Encrypt challenges. Do **not** enable an HTTPS `server` block that references certificate files before Certbot has issued them (Nginx will fail to start/reload).
 9. **TLS (Certbot)** — issue certificates, **then** add the HTTPS server + HTTP→HTTPS redirect (sequence below).
-10. **PHP production ini (FPM pool or php.ini)** — until app-level ErrorHandler exists (Step 17.6+), set at least:
+10. **PHP production ini (FPM pool or php.ini)** — keep as defense-in-depth even though the app `ErrorHandler` (Step 17.6) also turns display off in production:
     - `display_errors = Off`
     - `display_startup_errors = Off`
     - `log_errors = On`
@@ -161,6 +161,9 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
     # include /etc/letsencrypt/options-ssl-nginx.conf;  # if present on host
 
+    # Optional defense-in-depth: the PHP app already sends nosniff (and other
+    # security headers) via SecurityHeaders on every response. Keeping this
+    # Nginx line duplicates nosniff for static files and is harmless if present.
     add_header X-Content-Type-Options nosniff always;
 
     location / {
@@ -215,7 +218,7 @@ sudo systemctl reload nginx
 7. Smoke-test critical paths (login, one write, one API call).
 8. Record the new SHA.
 
-Leave `config/config.php` untouched across code updates unless the release explicitly adds new config keys (future Step 17.6+ may extend `config.example.php` — merge carefully without overwriting production secrets).
+Leave `config/config.php` untouched across code updates unless the release explicitly adds new config keys (merge carefully from `config.example.php` without overwriting production secrets).
 
 ## Rollback procedure
 

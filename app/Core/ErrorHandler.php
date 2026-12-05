@@ -150,20 +150,14 @@ final class ErrorHandler
                     'message' => self::GENERIC_MESSAGE,
                 ],
             ], 500);
-
-            return [
-                'status' => $response->status(),
-                'headers' => $response->headers(),
-                'body' => $response->body(),
-            ];
+        } else {
+            $response = Response::html(self::renderHtml500(), 500);
         }
 
-        $html = self::renderHtml500();
-
         return [
-            'status' => 500,
-            'headers' => ['Content-Type' => 'text/html; charset=UTF-8'],
-            'body' => $html,
+            'status' => $response->status(),
+            'headers' => $response->headers(),
+            'body' => $response->body(),
         ];
     }
 

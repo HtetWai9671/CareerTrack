@@ -146,12 +146,18 @@ sudo apt-get install -y nginx mysql-server certbot python3-certbot-nginx git unz
 - Centralized `ErrorHandler` registered from `public/index.php`
 - Production-safe generic HTML/JSON 500 responses; details in `storage/logs/app-YYYY-MM-DD.log`
 
+**Implemented in application code (Step 17.7):**
+
+- Security response headers via `SecurityHeaders` on every `Response` and ErrorHandler 500
+- Baseline: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, restrictive `Permissions-Policy`
+- CSP on **HTML** responses only (allows `'self'` + `https://cdn.jsdelivr.net` for Bootstrap/Icons; no `unsafe-inline` / `unsafe-eval`). Not applied to JSON API responses
+- **HSTS** (`Strict-Transport-Security: max-age=31536000`) only when `app.env` is `production` **and** the request is directly HTTPS (`HTTPS` / port `443`). Does **not** trust `X-Forwarded-Proto`. No `includeSubDomains` / `preload`. Local HTTP and `testing` never send HSTS
+
 **Still deferred (later steps):**
 
-- Security response headers
-- Trusted-proxy HTTPS detection for the `Secure` session cookie behind Nginx TLS
+- Trusted-proxy HTTPS detection for the `Secure` session cookie (and aligning HSTS with proxy TLS) behind Nginx — Step **17.8+**
 
-Keep document root on `public/` so `storage/logs` stays off the web. Pass `X-Forwarded-Proto` from Nginx for a future cookie fix; see [deployment.md](deployment.md).
+Keep document root on `public/` so `storage/logs` stays off the web. Pass `X-Forwarded-Proto` from Nginx for a future cookie/HSTS fix; see [deployment.md](deployment.md). Ensure production PHP-FPM still receives `HTTPS on` (already in the Nginx example) so HSTS and `Secure` cookies work before 17.8.
 
 ## Configuration and secrets (overview)
 
@@ -203,4 +209,4 @@ Use this as a dry-run list. Detailed commands live in the linked docs.
 
 ## Next engineering steps
 
-Step **17.6** (app config + error handling/logging) is implemented in code. Still deferred: security response headers and trusted-proxy HTTPS (**17.8+**).
+Steps **17.6** (app config + error handling/logging) and **17.7** (security headers + conditional HSTS) are implemented in code. Still deferred: trusted-proxy HTTPS detection (**17.8+**).

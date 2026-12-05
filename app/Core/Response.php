@@ -8,7 +8,8 @@ namespace App\Core;
  * HTTP response that will be sent to the browser or API client.
  *
  * Controllers build a Response and return it. The front controller calls
- * send() once at the end of the request.
+ * send() once at the end of the request. Security headers are applied when
+ * headers are read or sent (see SecurityHeaders).
  */
 final class Response
 {
@@ -71,16 +72,18 @@ final class Response
     }
 
     /**
+     * Headers including SecurityHeaders (managed security keys always win).
+     *
      * @return array<string, string>
      */
     public function headers(): array
     {
-        return $this->headers;
+        return SecurityHeaders::apply($this->headers);
     }
 
     public function send(): void
     {
-        foreach ($this->headers as $name => $value) {
+        foreach ($this->headers() as $name => $value) {
             // Passing status with Location prevents PHP from forcing 302 when
             // the response intentionally uses 429/503 (or other non-3xx codes).
             if (strcasecmp($name, 'Location') === 0) {
