@@ -9,11 +9,14 @@ declare(strict_types=1);
  * API routes under /api/ use Bearer tokens and skip session bootstrap.
  */
 
+use App\Core\ErrorHandler;
 use App\Core\Request;
 use App\Core\Router;
 use App\Core\Session;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
+
+ErrorHandler::register();
 
 $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
 $requestPath = parse_url($requestUri, PHP_URL_PATH);

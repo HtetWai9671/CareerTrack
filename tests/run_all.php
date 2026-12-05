@@ -44,6 +44,8 @@ $failed += run_scripts($php, [
     $root . '/tests/unit/validator.php',
     $root . '/tests/unit/request.php',
     $root . '/tests/unit/csrf.php',
+    $root . '/tests/unit/app_config.php',
+    $root . '/tests/unit/error_handler.php',
 ]);
 
 $baseUrl = getenv('BASE_URL');

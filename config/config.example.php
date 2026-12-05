@@ -11,9 +11,19 @@ declare(strict_types=1);
  *
  * Target database: MySQL 8.0.16 or newer. That version is required because
  * database/schema.sql uses enforced CHECK constraints.
+ *
+ * app.env: local | testing | production
+ * Missing app section defaults to local. Set production only on a real host.
  */
 
 return [
+    'app' => [
+        'env' => 'local',
+        // null = derive from env (off in production, on otherwise)
+        'display_errors' => null,
+        // null = project storage/logs
+        'log_path' => null,
+    ],
     'database' => [
         'host' => '127.0.0.1',
         'port' => 3306,

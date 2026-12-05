@@ -33,16 +33,34 @@ CareerTrack/
 │       ├── dashboard/      # Authenticated landing page
 │       └── ...
 ├── config/                 # Example config and route table. config.php is local only.
-├── database/               # schema.sql. Seeds can be added later.
-├── storage/logs/           # Error logs. Not web-accessible.
+├── database/               # schema.sql, careertrack_test_schema.sql; seeds optional
+├── docs/                   # Production readiness runbooks (future Ubuntu VPS)
+├── storage/
+│   ├── logs/               # Error logs. Not web-accessible.
+│   └── rate_limits/        # Runtime rate-limit counters (writable by PHP)
 ├── tests/                  # Native PHP CLI tests (unit, http, db)
 ├── composer.json
+├── composer.lock
 └── AGENTS.md
 ```
 
 Application code lives in `app/` under the `App\` namespace. Composer maps `App\Models\Application` to `app/Models/Application.php`.
 
 The web server document root must be `public/`. Configuration, models, and logs stay outside that directory so they are not served as static files.
+
+## Production readiness (documentation only)
+
+CareerTrack is developed and tested **locally**. There is no live VPS deployment in this step.
+
+Future single-server Ubuntu + Nginx + PHP-FPM 8.5 + MySQL 8 runbooks:
+
+- [docs/production.md](docs/production.md) — overview, local vs future VPS, PHP 8.5 packaging notes
+- [docs/database-production.md](docs/database-production.md) — schema init and least-privilege DB user
+- [docs/backup-restore.md](docs/backup-restore.md) — encrypted backups, off-server copies, retention, restore drills
+- [docs/deployment.md](docs/deployment.md) — first deploy, updates, rollback
+- [docs/permissions.md](docs/permissions.md) — file permission matrix
+
+Those guides label **Local (optional)** vs **Future VPS (do not run yet)** (and **Future VPS — destructive** where restore/overwrite applies). Do not purchase hosting or run production SQL from this documentation alone. Canonical production DB usernames are documented in [docs/database-production.md](docs/database-production.md) (`careertrack_app`, `careertrack_backup`); config examples still use the local placeholder `careertrack`.
 
 ## Setup
 
@@ -171,3 +189,4 @@ Every feature that reads or writes user data checks that the row belongs to the 
 14. API security audit — completed
 15. API security hardening — completed
 16. Tests and polish — completed
+17. Production readiness — docs 17.1–17.5 completed; 17.6 app config + error handling/logging completed; security headers / trusted-proxy deferred
