@@ -5,28 +5,31 @@ declare(strict_types=1);
 /**
  * Front controller.
  *
- * Every request enters the application through this file.
- * The router, controllers, and views are added in later steps.
- * For now, the page confirms that PHP can serve the public directory.
+ * Web requests start a session so CSRF and flash messages are available.
+ * API routes under /api/ use Bearer tokens and skip session bootstrap.
  */
 
-$appName = 'CareerTrack';
-$phpVersion = PHP_VERSION;
+use App\Core\Request;
+use App\Core\Router;
+use App\Core\Session;
 
-header('Content-Type: text/html; charset=UTF-8');
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= htmlspecialchars($appName, ENT_QUOTES, 'UTF-8') ?></title>
-</head>
-<body>
-    <main>
-        <h1><?= htmlspecialchars($appName, ENT_QUOTES, 'UTF-8') ?></h1>
-        <p>Project skeleton is running.</p>
-        <p>PHP <?= htmlspecialchars($phpVersion, ENT_QUOTES, 'UTF-8') ?></p>
-    </main>
-</body>
-</html>
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+$requestPath = parse_url($requestUri, PHP_URL_PATH);
+if (!is_string($requestPath) || $requestPath === '') {
+    $requestPath = '/';
+}
+
+if (!str_starts_with($requestPath, '/api/')) {
+    Session::start();
+}
+
+$request = Request::capture();
+$router = new Router();
+
+require dirname(__DIR__) . '/config/routes.php';
+require dirname(__DIR__) . '/config/api_routes.php';
+
+$response = $router->dispatch($request);
+$response->send();

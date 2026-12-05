@@ -8,7 +8,7 @@ interviews, notes, and application progress.
 
 ## Technology Stack
 - PHP 8+
-- MySQL 8+
+- MySQL 8.0.16+ (required for enforced CHECK constraints)
 - PDO
 - HTML5
 - CSS3

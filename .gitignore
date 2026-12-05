@@ -1,13 +1,17 @@
 # Composer
 /vendor/
 
-# Local configuration (created in a later step; may contain the database password)
+# Local configuration. Contains the database password and must stay uncommitted.
 /config/config.php
 .env
 
 # Runtime logs
 /storage/logs/*
 !/storage/logs/.gitkeep
+
+# API rate-limit counters
+/storage/rate_limits/*
+!/storage/rate_limits/.gitignore
 
 # Operating system and editor files
 .DS_Store
