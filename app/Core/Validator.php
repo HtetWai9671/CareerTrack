@@ -73,6 +73,21 @@ final class Validator
     }
 
     /**
+     * Maximum length in bytes (strlen). Does not trim.
+     * Used for bcrypt-oriented password limits where characters ≠ bytes.
+     */
+    public function maxBytes(string $field, string $label, int $maxBytes): self
+    {
+        $value = (string) ($this->data[$field] ?? '');
+
+        if ($value !== '' && strlen($value) > $maxBytes) {
+            $this->addError($field, $label . ' must be at most ' . $maxBytes . ' bytes.');
+        }
+
+        return $this;
+    }
+
+    /**
      * @param list<string> $allowed
      */
     public function in(string $field, string $label, array $allowed): self

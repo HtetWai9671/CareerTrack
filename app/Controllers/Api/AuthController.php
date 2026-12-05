@@ -41,7 +41,9 @@ final class AuthController extends ApiController
         $validator
             ->required('email', 'Email')
             ->email('email', 'Email')
-            ->required('password', 'Password');
+            ->required('password', 'Password')
+            ->max('password', 'Password', LoginPassword::MAX_LENGTH)
+            ->maxBytes('password', 'Password', LoginPassword::MAX_BYTES);
 
         if ($validator->fails()) {
             return $this->jsonError(

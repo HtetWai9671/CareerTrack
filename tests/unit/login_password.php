@@ -8,6 +8,10 @@ use App\Core\LoginPassword;
 
 echo "===== LoginPassword =====\n";
 
+assert_true(LoginPassword::MIN_LENGTH === 8, 'min_length_constant');
+assert_true(LoginPassword::MAX_LENGTH === 72, 'max_length_constant');
+assert_true(LoginPassword::MAX_BYTES === 72, 'max_bytes_constant');
+
 assert_true(
     !LoginPassword::isValid(['id' => 1, 'password_hash' => ''], 'password'),
     'empty_hash_denied_even_when_dummy_matches'

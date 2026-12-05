@@ -80,7 +80,9 @@ final class AuthController extends Controller
             ->email('email', 'Email')
             ->max('email', 'Email', 255)
             ->required('password', 'Password')
-            ->min('password', 'Password', 8)
+            ->min('password', 'Password', LoginPassword::MIN_LENGTH)
+            ->max('password', 'Password', LoginPassword::MAX_LENGTH)
+            ->maxBytes('password', 'Password', LoginPassword::MAX_BYTES)
             ->required('password_confirmation', 'Password confirmation')
             ->confirmed('password', 'password_confirmation', 'Password');
 
@@ -169,7 +171,9 @@ final class AuthController extends Controller
             ->required('email', 'Email')
             ->email('email', 'Email')
             ->max('email', 'Email', 255)
-            ->required('password', 'Password');
+            ->required('password', 'Password')
+            ->max('password', 'Password', LoginPassword::MAX_LENGTH)
+            ->maxBytes('password', 'Password', LoginPassword::MAX_BYTES);
 
         if ($validator->fails()) {
             return $this->redirectWithErrors(
