@@ -136,7 +136,7 @@ sudo apt-get install -y nginx mysql-server certbot python3-certbot-nginx git unz
 
 - Password hashing (`password_hash` / `password_verify`), session regeneration on login/logout
 - CSRF on matched non-API `POST` routes; API uses Bearer tokens (hashed at rest)
-- Login rate limiting (web + API) with fail-closed behavior; counters in `storage/rate_limits`
+- Login rate limiting (web + API) and registration IP rate limiting with fail-closed behavior; counters in `storage/rate_limits` (`web_login_*`, `api_login_*`, `web_register_ip_*`)
 - PDO prepared statements; HTML escaping helpers; ownership checks on user data
 - `config/config.php` gitignored; document root intended to be `public/` only
 

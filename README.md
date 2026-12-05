@@ -135,6 +135,8 @@ CAREERTRACK_ALLOW_RATE_LIMIT_DIR=1 CAREERTRACK_RATE_LIMIT_DIR="$DIR" \
 # In another shell:
 CAREERTRACK_RATE_LIMIT_DIR="$DIR" BASE_URL=http://localhost:8000 \
   php tests/http/web_csrf_auth.php
+CAREERTRACK_RATE_LIMIT_DIR="$DIR" BASE_URL=http://localhost:8000 \
+  php tests/http/web_register_rate_limit.php
 
 # Database suites (careertrack_test only; never auto-created)
 # 1. Copy config/config.test.example.php → config/config.test.php
@@ -154,6 +156,7 @@ Rate-limit storage may be redirected only when both `CAREERTRACK_ALLOW_RATE_LIMI
 - CSRF tokens are created with `random_bytes(32)`, compared with `hash_equals()`, and rotated after login and logout.
 - Every matched non-API `POST` route is CSRF-checked in the router before the controller runs. Logout is POST-only. Routes under `/api/v1` skip CSRF and use Bearer tokens instead. API requests do not start a PHP session.
 - `POST /api/v1/auth/token` and web `POST /login` are rate-limited (per IP and per email) with a fixed 15-minute window (20/IP, 10/email). API keys use the `api_login_*` namespace; web keys use `web_login_*` so budgets stay separate. Exceeding the limit returns HTTP 429 with `Retry-After` (web flashes “Too many attempts…” and does not authenticate). Near a window reset, up to about twice the limit can succeed in a short burst (fixed-window trade-off). If rate-limit storage is unavailable, authentication fails closed with HTTP 503 (web flashes “Sign in temporarily unavailable…”). Counters live in per-key JSON files updated via atomic temp-file rename. Mutual exclusion uses 256 permanent shard lock files (keys hash to a shard; shard locks are never deleted) plus a global admission lock when creating a new JSON counter. A new JSON counter is never created without holding both the global admission lock and the corresponding shard lock. At most 10,000 JSON counter files are kept; existing keys still update under their shard lock only at capacity, while new keys return unavailable when the cap is full. Unknown emails and empty password hashes still run `password_verify()` against a fixed dummy hash for timing consistency, but empty hashes never authenticate.
+- Web `POST /register` is rate-limited **per client IP only** (`web_register_ip_*`, 10 attempts / 15 minutes). There is no registration email bucket (avoids blocking a victim email from signing up). Invalid form submissions and CSRF failures do not consume the register IP budget. Exceeding the limit returns HTTP 429 with `Retry-After` and flashes “Too many registration attempts…”. If rate-limit storage is unavailable, registration fails closed with HTTP 503 (“Registration temporarily unavailable…”) and does not create an account. Register, login, and API token budgets use separate key namespaces.
 - Redirects only allow trusted local paths (no open redirects).
 - Old input never stores passwords or the CSRF field.
 - Registration and login never store plaintext passwords; hashes never appear in HTML or session data.

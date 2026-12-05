@@ -57,6 +57,7 @@ if (is_string($baseUrl) && $baseUrl !== '') {
         $root . '/tests/http/api_auth.php',
         $root . '/tests/http/api_applications.php',
         $root . '/tests/http/web_csrf_auth.php',
+        $root . '/tests/http/web_register_rate_limit.php',
     ]);
 } else {
     echo "\nSKIP HTTP suites (set BASE_URL to enable)\n";

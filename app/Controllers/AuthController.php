@@ -32,11 +32,20 @@ final class AuthController extends Controller
 
     private const RATE_LIMIT_UNAVAILABLE_ERROR = 'Sign in temporarily unavailable. Try again later.';
 
+    private const REGISTER_RATE_LIMIT_ERROR = 'Too many registration attempts. Try again later.';
+
+    private const REGISTER_RATE_LIMIT_UNAVAILABLE_ERROR = 'Registration temporarily unavailable. Try again later.';
+
     private const IP_LIMIT = 20;
 
     private const EMAIL_LIMIT = 10;
 
     private const WINDOW_SECONDS = 900;
+
+    /** IP-only registration throttle (stricter than login IP budget). */
+    private const REGISTER_IP_LIMIT = 10;
+
+    private const REGISTER_WINDOW_SECONDS = 900;
 
     public function showRegister(Request $request): Response
     {
@@ -92,6 +101,36 @@ final class AuthController extends Controller
                 $validator->errors(),
                 ['name' => $name, 'email' => $email],
                 self::REGISTER_OLD_FIELDS,
+            );
+        }
+
+        $ipResult = RateLimiter::attempt(
+            'web_register_ip_' . $request->clientIp(),
+            self::REGISTER_IP_LIMIT,
+            self::REGISTER_WINDOW_SECONDS,
+        );
+
+        if ($ipResult['unavailable'] ?? false) {
+            return $this->redirectWithErrors(
+                '/register',
+                ['form' => [self::REGISTER_RATE_LIMIT_UNAVAILABLE_ERROR]],
+                ['name' => $name, 'email' => $email],
+                self::REGISTER_OLD_FIELDS,
+                503,
+                ['Retry-After' => '60'],
+            );
+        }
+
+        if (!$ipResult['allowed']) {
+            $retryAfter = max(1, (int) ($ipResult['retry_after'] ?? 1));
+
+            return $this->redirectWithErrors(
+                '/register',
+                ['form' => [self::REGISTER_RATE_LIMIT_ERROR]],
+                ['name' => $name, 'email' => $email],
+                self::REGISTER_OLD_FIELDS,
+                429,
+                ['Retry-After' => (string) $retryAfter],
             );
         }
 

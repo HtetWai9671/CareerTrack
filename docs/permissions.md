@@ -55,7 +55,7 @@ CareerTrack today **requires** a writable rate-limit directory:
 
 - Default path: `storage/rate_limits` (created/used by `App\Core\RateLimiter`)
 - Contents are gitignored except `storage/rate_limits/.gitignore`
-- If the directory is missing or not writable, authentication fails closed (HTTP 503) rather than skipping limits
+- If the directory is missing or not writable, login, API token issuance, and registration fail closed (HTTP 503) rather than skipping limits
 
 `storage/logs/` exists with a `.gitkeep` placeholder. Application code does not yet write logs there (planned Step 17.7). Still keep it **outside** `public/` and writable by FPM once logging lands.
 
