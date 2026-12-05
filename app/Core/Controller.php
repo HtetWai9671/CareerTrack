@@ -61,26 +61,32 @@ abstract class Controller
      * Redirect only to a trusted local path. Rejects scheme-relative and
      * absolute URLs so user input cannot create an open redirect.
      */
-    protected function redirect(string $path): Response
+    /**
+     * @param array<string, string> $headers Extra headers (e.g. Retry-After)
+     */
+    protected function redirect(string $path, int $status = 302, array $headers = []): Response
     {
-        return Response::redirect($this->safeLocalPath($path));
+        return Response::redirect($this->safeLocalPath($path), $status, $headers);
     }
 
     /**
      * @param array<string, list<string>> $errors
      * @param array<string, string> $old
      * @param list<string> $allowedOldFields
+     * @param array<string, string> $headers Extra headers (e.g. Retry-After)
      */
     protected function redirectWithErrors(
         string $path,
         array $errors,
         array $old = [],
         array $allowedOldFields = [],
+        int $status = 302,
+        array $headers = [],
     ): Response {
         Session::flash('errors', $errors);
         Session::flash('old', $this->filterOldInput($old, $allowedOldFields));
 
-        return $this->redirect($path);
+        return $this->redirect($path, $status, $headers);
     }
 
     protected function redirectWithSuccess(string $path, string $message): Response

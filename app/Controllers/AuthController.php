@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\LoginPassword;
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -26,6 +27,16 @@ final class AuthController extends Controller
     private const LOGIN_OLD_FIELDS = ['email'];
 
     private const GENERIC_LOGIN_ERROR = 'These credentials do not match our records.';
+
+    private const RATE_LIMIT_ERROR = 'Too many attempts. Try again later.';
+
+    private const RATE_LIMIT_UNAVAILABLE_ERROR = 'Sign in temporarily unavailable. Try again later.';
+
+    private const IP_LIMIT = 20;
+
+    private const EMAIL_LIMIT = 10;
+
+    private const WINDOW_SECONDS = 900;
 
     public function showRegister(Request $request): Response
     {
@@ -166,6 +177,44 @@ final class AuthController extends Controller
                 $validator->errors(),
                 ['email' => $email],
                 self::LOGIN_OLD_FIELDS,
+            );
+        }
+
+        $ipResult = RateLimiter::attempt(
+            'web_login_ip_' . $request->clientIp(),
+            self::IP_LIMIT,
+            self::WINDOW_SECONDS,
+        );
+        $emailResult = RateLimiter::attempt(
+            'web_login_email_' . $email,
+            self::EMAIL_LIMIT,
+            self::WINDOW_SECONDS,
+        );
+
+        if (($ipResult['unavailable'] ?? false) || ($emailResult['unavailable'] ?? false)) {
+            return $this->redirectWithErrors(
+                '/login',
+                ['form' => [self::RATE_LIMIT_UNAVAILABLE_ERROR]],
+                ['email' => $email],
+                self::LOGIN_OLD_FIELDS,
+                503,
+                ['Retry-After' => '60'],
+            );
+        }
+
+        if (!$ipResult['allowed'] || !$emailResult['allowed']) {
+            $retryAfter = max(
+                (int) ($ipResult['retry_after'] ?? 1),
+                (int) ($emailResult['retry_after'] ?? 1),
+            );
+
+            return $this->redirectWithErrors(
+                '/login',
+                ['form' => [self::RATE_LIMIT_ERROR]],
+                ['email' => $email],
+                self::LOGIN_OLD_FIELDS,
+                429,
+                ['Retry-After' => (string) max(1, $retryAfter)],
             );
         }
 

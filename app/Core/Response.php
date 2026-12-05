@@ -50,11 +50,14 @@ final class Response
         return new self('', $status);
     }
 
-    public static function redirect(string $location, int $status = 302): self
+    /**
+     * @param array<string, string> $headers Extra headers (e.g. Retry-After)
+     */
+    public static function redirect(string $location, int $status = 302, array $headers = []): self
     {
-        return new self('', $status, [
+        return new self('', $status, array_merge([
             'Location' => $location,
-        ]);
+        ], $headers));
     }
 
     public function status(): int
@@ -77,11 +80,18 @@ final class Response
 
     public function send(): void
     {
-        http_response_code($this->status);
-
         foreach ($this->headers as $name => $value) {
-            header($name . ': ' . $value);
+            // Passing status with Location prevents PHP from forcing 302 when
+            // the response intentionally uses 429/503 (or other non-3xx codes).
+            if (strcasecmp($name, 'Location') === 0) {
+                header($name . ': ' . $value, true, $this->status);
+            } else {
+                header($name . ': ' . $value);
+            }
         }
+
+        // Re-assert after headers: PHP may still adjust status on Location.
+        http_response_code($this->status);
 
         echo $this->body;
     }

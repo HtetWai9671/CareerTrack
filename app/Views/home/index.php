@@ -26,7 +26,6 @@ declare(strict_types=1);
                 <a class="btn btn-primary" href="/register">Create account</a>
                 <a class="btn btn-outline-primary" href="/login">Sign in</a>
             <?php endif; ?>
-            <a class="btn btn-outline-secondary" href="/demo/form">Open the form demo</a>
         </div>
     </div>
 </div>

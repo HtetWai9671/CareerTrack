@@ -18,7 +18,8 @@ namespace App\Core;
  * update under their shard lock only and keep working at JSON capacity.
  *
  * Counter updates write a full payload to *.json.tmp then rename over *.json.
- * Soft cap: MAX_JSON_FILES (10_000) JSON counter files.
+ * Soft cap: MAX_JSON_FILES (10_000) JSON counter files. A new JSON file is
+ * never created without holding both .storage.lock and the shard lock.
  */
 final class RateLimiter
 {
@@ -103,34 +104,57 @@ final class RateLimiter
         $shardLocked = false;
 
         try {
-            $needsAdmission = !is_file($jsonPath);
+            // Existing keys: shard lock only. Missing keys: global → shard.
+            // After shard lock, re-check: if JSON vanished without global held,
+            // release shard and re-admit under global + shard (soft-cap race fix).
+            for ($admitAttempt = 0; $admitAttempt < 2; $admitAttempt++) {
+                $needsAdmission = !is_file($jsonPath);
 
-            if ($needsAdmission) {
-                $globalHandle = self::openLock($dir . '/' . self::STORAGE_LOCK);
-                if ($globalHandle === null) {
-                    return self::unavailable();
-                }
-                if (!flock($globalHandle, LOCK_EX)) {
-                    return self::unavailable();
-                }
-                $globalLocked = true;
+                if ($needsAdmission && !$globalLocked) {
+                    $globalHandle = self::openLock($dir . '/' . self::STORAGE_LOCK);
+                    if ($globalHandle === null) {
+                        return self::unavailable();
+                    }
+                    if (!flock($globalHandle, LOCK_EX)) {
+                        return self::unavailable();
+                    }
+                    $globalLocked = true;
 
-                self::cleanupExpired($dir, true);
+                    self::cleanupExpired($dir, true);
 
-                // Another request may have created the JSON during cleanup wait.
-                if (!is_file($jsonPath) && self::jsonFileCount($dir) >= self::maxJsonFiles()) {
-                    return self::unavailable();
+                    // Another request may have created the JSON during cleanup wait.
+                    if (!is_file($jsonPath) && self::jsonFileCount($dir) >= self::maxJsonFiles()) {
+                        return self::unavailable();
+                    }
                 }
+
+                if (!$shardLocked) {
+                    $shardHandle = self::openLock($dir . '/' . self::shardFileName($shardIndex));
+                    if ($shardHandle === null) {
+                        return self::unavailable();
+                    }
+                    if (!flock($shardHandle, LOCK_EX)) {
+                        return self::unavailable();
+                    }
+                    $shardLocked = true;
+                }
+
+                // Soft-cap race: unlocked peek saw a file that was deleted before
+                // we took the shard lock. Never create JSON without global.
+                if (!is_file($jsonPath) && !$globalLocked) {
+                    flock($shardHandle, LOCK_UN);
+                    fclose($shardHandle);
+                    $shardHandle = null;
+                    $shardLocked = false;
+                    continue;
+                }
+
+                break;
             }
 
-            $shardHandle = self::openLock($dir . '/' . self::shardFileName($shardIndex));
-            if ($shardHandle === null) {
+            if (!$shardLocked) {
                 return self::unavailable();
             }
-            if (!flock($shardHandle, LOCK_EX)) {
-                return self::unavailable();
-            }
-            $shardLocked = true;
 
             if (is_file($tmpPath) || is_dir($tmpPath) || is_link($tmpPath)) {
                 self::removePath($tmpPath);
@@ -141,9 +165,16 @@ final class RateLimiter
             $resetAt = $now + $windowSeconds;
             self::applyStoredState($jsonPath, $now, $count, $resetAt);
 
-            // Brand-new counter at capacity (no in-window state to update).
-            if ($count === 0 && !is_file($jsonPath) && self::jsonFileCount($dir) >= self::maxJsonFiles()) {
-                return self::unavailable();
+            $creating = !is_file($jsonPath);
+
+            // Brand-new counter must hold global admission and stay under cap.
+            if ($creating) {
+                if (!$globalLocked) {
+                    return self::unavailable();
+                }
+                if (self::jsonFileCount($dir) >= self::maxJsonFiles()) {
+                    return self::unavailable();
+                }
             }
 
             if ($count >= $maxAttempts) {
@@ -537,8 +568,21 @@ final class RateLimiter
 
     private static function directory(): string
     {
-        $dir = self::$directoryOverride
-            ?? (dirname(__DIR__, 2) . '/storage/rate_limits');
+        $dir = self::$directoryOverride;
+
+        if ($dir === null) {
+            $allowEnvDir = getenv('CAREERTRACK_ALLOW_RATE_LIMIT_DIR') === '1';
+            $envDir = getenv('CAREERTRACK_RATE_LIMIT_DIR');
+            if (
+                $allowEnvDir
+                && is_string($envDir)
+                && $envDir !== ''
+            ) {
+                $dir = $envDir;
+            } else {
+                $dir = dirname(__DIR__, 2) . '/storage/rate_limits';
+            }
+        }
 
         if (!is_dir($dir)) {
             if (!@mkdir($dir, 0775, true) && !is_dir($dir)) {

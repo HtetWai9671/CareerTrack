@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Controllers\ApplicationController;
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
-use App\Controllers\DemoFormController;
 use App\Controllers\HomeController;
 use App\Controllers\InterviewController;
 use App\Controllers\NoteController;
@@ -52,6 +51,3 @@ $router->get('/notes/{id}/edit', [NoteController::class, 'edit']);
 $router->post('/notes/{id}', [NoteController::class, 'update']);
 $router->get('/notes/{id}/delete', [NoteController::class, 'confirmDelete']);
 $router->post('/notes/{id}/delete', [NoteController::class, 'destroy']);
-
-$router->get('/demo/form', [DemoFormController::class, 'show']);
-$router->post('/demo/form', [DemoFormController::class, 'store']);

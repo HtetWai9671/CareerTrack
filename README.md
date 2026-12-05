@@ -31,12 +31,11 @@ CareerTrack/
 │       ├── partials/       # Header, footer, flash, form fields
 │       ├── auth/           # Register and login
 │       ├── dashboard/      # Authenticated landing page
-│       ├── demo/           # Temporary CSRF/validation demo
 │       └── ...
 ├── config/                 # Example config and route table. config.php is local only.
 ├── database/               # schema.sql. Seeds can be added later.
 ├── storage/logs/           # Error logs. Not web-accessible.
-├── tests/
+├── tests/                  # Native PHP CLI tests (unit, http, db)
 ├── composer.json
 └── AGENTS.md
 ```
@@ -77,7 +76,6 @@ Useful URLs:
 - [http://localhost:8000/dashboard](http://localhost:8000/dashboard) — stats, recent applications, upcoming interviews
 - [http://localhost:8000/applications](http://localhost:8000/applications) — job applications (search, filter, sort, paginate)
 - [http://localhost:8000/interviews](http://localhost:8000/interviews) — upcoming and past interviews
-- [http://localhost:8000/demo/form](http://localhost:8000/demo/form) — temporary form demo
 - `POST /api/v1/auth/token` — issue an API Bearer token (JSON: email, password)
 - `GET /api/v1/applications` — list applications (Bearer auth)
 
@@ -96,13 +94,48 @@ curl -sS http://localhost:8000/api/v1/applications \
 
 Stop the server with Ctrl+C.
 
+## Tests
+
+Native PHP CLI scripts (no PHPUnit). From the project root:
+
+```bash
+# Unit + DB safeguard checks (no MySQL writes)
+php tests/run_all.php
+# or: composer test
+
+# HTTP suites (server must be running)
+BASE_URL=http://localhost:8000 php tests/run_all.php
+
+# Optional FS fail-closed check against shared storage/rate_limits
+RUN_FS_HARDENING=1 BASE_URL=http://localhost:8000 php tests/http/api_auth.php
+
+# Web email rate-limit proof (isolated storage; IP bucket cannot preempt)
+DIR="$PWD/storage/rate_limits_http_test"
+mkdir -p "$DIR"
+CAREERTRACK_ALLOW_RATE_LIMIT_DIR=1 CAREERTRACK_RATE_LIMIT_DIR="$DIR" \
+  php -S localhost:8000 -t public public/router.php
+# In another shell:
+CAREERTRACK_RATE_LIMIT_DIR="$DIR" BASE_URL=http://localhost:8000 \
+  php tests/http/web_csrf_auth.php
+
+# Database suites (careertrack_test only; never auto-created)
+# 1. Copy config/config.test.example.php → config/config.test.php
+# 2. Create careertrack_test manually after explicit approval
+# 3. Run:
+RUN_DB_TESTS=1 php tests/run_all.php
+```
+
+Database test overrides require CLI execution, `RUN_DB_TESTS=1`, an explicit `Database::useConfigPath()` call, and database name exactly `careertrack_test`. `Database` itself rejects other names (including `careertrack`) and never falls back to `config/config.php` when an override is requested. Env alone does not switch configuration. Tests never `CREATE`/`DROP` databases.
+
+Rate-limit storage may be redirected only when both `CAREERTRACK_ALLOW_RATE_LIMIT_DIR=1` and `CAREERTRACK_RATE_LIMIT_DIR` are set (for isolated HTTP tests). Without the allow flag, the default `storage/rate_limits` directory is used.
+
 ## Security notes
 
 - Sessions use a custom name, `HttpOnly`, `SameSite=Lax`, and `Secure` when HTTPS is active.
 - Successful login calls `session_regenerate_id(true)` and refuses to authenticate if regeneration fails.
 - CSRF tokens are created with `random_bytes(32)`, compared with `hash_equals()`, and rotated after login and logout.
 - Every matched non-API `POST` route is CSRF-checked in the router before the controller runs. Logout is POST-only. Routes under `/api/v1` skip CSRF and use Bearer tokens instead. API requests do not start a PHP session.
-- `POST /api/v1/auth/token` is rate-limited (per IP and per email) with a fixed window. Exceeding the limit returns HTTP 429 with `Retry-After`. Near a window reset, up to about twice the limit can succeed in a short burst (fixed-window trade-off). If rate-limit storage is unavailable, token issuance fails closed with HTTP 503. Counters live in per-key JSON files updated via atomic temp-file rename. Mutual exclusion uses 256 permanent shard lock files (keys hash to a shard; shard locks are never deleted) plus a global admission lock when creating a new JSON counter. At most 10,000 JSON counter files are kept; existing keys still update at capacity, while new keys return unavailable when the cap is full. Known limitation: if a counter file is deleted mid-request (for example during expiry cleanup), concurrent recreations on different shards can briefly exceed that soft JSON-file cap; per-key limits remain enforced. Unknown emails and empty password hashes still run `password_verify()` against a fixed dummy hash for timing consistency, but empty hashes never authenticate.
+- `POST /api/v1/auth/token` and web `POST /login` are rate-limited (per IP and per email) with a fixed 15-minute window (20/IP, 10/email). API keys use the `api_login_*` namespace; web keys use `web_login_*` so budgets stay separate. Exceeding the limit returns HTTP 429 with `Retry-After` (web flashes “Too many attempts…” and does not authenticate). Near a window reset, up to about twice the limit can succeed in a short burst (fixed-window trade-off). If rate-limit storage is unavailable, authentication fails closed with HTTP 503 (web flashes “Sign in temporarily unavailable…”). Counters live in per-key JSON files updated via atomic temp-file rename. Mutual exclusion uses 256 permanent shard lock files (keys hash to a shard; shard locks are never deleted) plus a global admission lock when creating a new JSON counter. A new JSON counter is never created without holding both the global admission lock and the corresponding shard lock. At most 10,000 JSON counter files are kept; existing keys still update under their shard lock only at capacity, while new keys return unavailable when the cap is full. Unknown emails and empty password hashes still run `password_verify()` against a fixed dummy hash for timing consistency, but empty hashes never authenticate.
 - Redirects only allow trusted local paths (no open redirects).
 - Old input never stores passwords or the CSRF field.
 - Registration and login never store plaintext passwords; hashes never appear in HTML or session data.
@@ -137,4 +170,4 @@ Every feature that reads or writes user data checks that the row belongs to the 
 13. REST API foundation — completed
 14. API security audit — completed
 15. API security hardening — completed
-16. Tests and polish (next)
+16. Tests and polish — completed

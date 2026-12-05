@@ -3,6 +3,7 @@
 
 # Local configuration. Contains the database password and must stay uncommitted.
 /config/config.php
+/config/config.test.php
 .env
 
 # Runtime logs
@@ -12,6 +13,8 @@
 # API rate-limit counters
 /storage/rate_limits/*
 !/storage/rate_limits/.gitignore
+/storage/rate_limits_test_*
+/storage/rate_limits_http_test/
 
 # Operating system and editor files
 .DS_Store

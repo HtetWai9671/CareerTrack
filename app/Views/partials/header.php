@@ -56,9 +56,6 @@ $isInterviewsSection = str_starts_with($currentPath, '/interviews');
                             <a class="nav-link<?= $e($isActive('/login')) ?>" href="/login">Login</a>
                         </li>
                     <?php endif; ?>
-                    <li class="nav-item">
-                        <a class="nav-link<?= $e($isActive('/demo/form')) ?>" href="/demo/form">Form demo</a>
-                    </li>
                 </ul>
             </div>
         </div>

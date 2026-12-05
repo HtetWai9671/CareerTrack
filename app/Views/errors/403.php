@@ -9,5 +9,5 @@ declare(strict_types=1);
     <h1 class="display-6">403</h1>
     <p class="lead"><?= $e($message) ?></p>
     <p class="text-muted">Your session token was missing or did not match. Go back and try the form again.</p>
-    <a class="btn btn-outline-primary" href="/demo/form">Back to form demo</a>
+    <a class="btn btn-outline-primary" href="/">Back to home</a>
 </div>

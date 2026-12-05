@@ -53,12 +53,12 @@ final class AuthController extends ApiController
         }
 
         $ipResult = RateLimiter::attempt(
-            'api_token_ip_' . $request->clientIp(),
+            'api_login_ip_' . $request->clientIp(),
             self::IP_LIMIT,
             self::WINDOW_SECONDS,
         );
         $emailResult = RateLimiter::attempt(
-            'api_token_email_' . $email,
+            'api_login_email_' . $email,
             self::EMAIL_LIMIT,
             self::WINDOW_SECONDS,
         );

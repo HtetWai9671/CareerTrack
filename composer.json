@@ -16,6 +16,9 @@
             "Tests\\": "tests/"
         }
     },
+    "scripts": {
+        "test": "php tests/run_all.php"
+    },
     "config": {
         "sort-packages": true
     },
